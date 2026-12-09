@@ -137,10 +137,30 @@ body.editing .slot .upl { display: block; }
 .cards.n2 { grid-template-columns: repeat(2, 1fr); padding: 0 160px; }
 .cards.n3 { grid-template-columns: repeat(3, 1fr); }
 .cards.n4 { grid-template-columns: repeat(4, 1fr); }
-.card { position: relative; background: var(--card); color: var(--ink); border-radius: 24px; padding: 14px 14px 16px; box-shadow: 0 14px 40px rgba(3, 15, 40, .35); transition: transform .25s, box-shadow .25s; cursor: pointer; height: 352px; display: flex; flex-direction: column; }
+.card { position: relative; color: var(--ink); cursor: pointer; height: 352px; perspective: 1400px; transition: transform .25s; }
 .card:hover { transform: translateY(-4px); }
 .card.opened { transform: scale(.97); opacity: .6; }
-.card.leader { box-shadow: 0 0 0 4px var(--gold), 0 14px 40px rgba(3, 15, 40, .35); }
+.card .inner { position: relative; height: 100%; transition: transform .8s cubic-bezier(.3, 1.3, .4, 1); transform-style: preserve-3d; }
+.card.closed .inner { transform: rotateY(180deg); }
+.card .face { position: absolute; inset: 0; border-radius: 24px; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 0 14px 40px rgba(3, 15, 40, .35); display: flex; flex-direction: column; overflow: hidden; }
+.card .front { background: var(--card); padding: 14px 14px 16px; }
+.card .back { transform: rotateY(180deg); align-items: center; justify-content: center; gap: 10px; color: #fff;
+  background:
+    radial-gradient(circle at 20% 20%, rgba(255, 255, 255, .18) 0 3px, transparent 4px) 0 0 / 34px 34px,
+    linear-gradient(150deg, #3cc8f0, #1b5fbf 60%, #0b2a5b);
+  border: 4px solid rgba(255, 255, 255, .85); }
+.card .bq { font-family: var(--display); font-weight: 900; font-size: 96px; line-height: 1; text-shadow: 0 6px 0 rgba(7, 26, 61, .35); }
+.card .bhint { font-weight: 800; font-size: 16px; color: var(--ice); opacity: .9; }
+.card.closed .back { animation: wiggle 3.2s ease-in-out infinite; }
+.card:nth-child(2).closed .back { animation-delay: -.8s; } .card:nth-child(3).closed .back { animation-delay: -1.6s; } .card:nth-child(4).closed .back { animation-delay: -2.4s; }
+@keyframes wiggle { 0%, 88%, 100% { filter: none; } 92% { filter: brightness(1.25); } }
+.card.leader .front { box-shadow: 0 0 0 4px var(--gold), 0 14px 40px rgba(3, 15, 40, .35); }
+.card.winner .front { box-shadow: 0 0 0 6px var(--gold), 0 0 60px rgba(255, 209, 102, .7); }
+.card .pin { position: absolute; right: -40px; top: -70px; z-index: 6; pointer-events: none; }
+.s-nom:not(.vopen):not(.vdone) .vbar { opacity: 0; }
+.s-nom:not(.vopen) .thinking { display: none; }
+.vbanner { position: absolute; left: 0; right: 0; top: 96px; text-align: center; font-weight: 800; font-size: 22px; color: var(--gold); pointer-events: none; }
+.s-nom.vopen .vbanner { animation: blink 1.4s ease-in-out infinite; }
 .card .num { position: absolute; top: -14px; left: -14px; width: 50px; height: 50px; border-radius: 50%; background: var(--sky); color: #fff; font-family: var(--display); font-weight: 900; font-size: 26px; display: grid; place-items: center; border: 4px solid #fff; z-index: 4; box-shadow: 0 6px 14px rgba(0, 0, 0, .25); }
 .cardslot { height: 150px; border-radius: 16px; flex: none; }
 .card .slot { border-color: rgba(11, 42, 91, .25); background: linear-gradient(135deg, #e6f2ff, #cfe6ff); }
@@ -150,7 +170,7 @@ body.editing .slot .upl { display: block; }
 .vbar { position: relative; height: 34px; border-radius: 999px; background: #e3eefc; overflow: hidden; margin-top: 8px; }
 .vfill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg, var(--sky), var(--blue)); border-radius: 999px; transition: width .5s cubic-bezier(.2, .8, .2, 1); }
 .vcount { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-family: var(--display); font-size: 18px; color: var(--ink); }
-.thinking { position: absolute; left: 14px; top: 250px; font-weight: 800; font-size: 16px; color: var(--frost); }
+.thinking { position: absolute; left: 14px; top: 250px; z-index: 1; font-weight: 800; font-size: 16px; color: var(--frost); }
 .stage[data-type="nom"] .trees { opacity: .35; }
 
 /* overlay */
@@ -274,3 +294,38 @@ body.guest { min-height: 100%; background-color: #1b4fa8; background:
 @media (prefers-reduced-motion: reduce) {
   .garland .bulb, .dog, .preview canvas, .watch canvas, .tree .star { animation: none; }
 }
+
+/* nomination intro */
+.nomintro { text-align: center; padding-top: 30px; position: relative; z-index: 2; }
+.nomintro .mega { font-size: 104px; margin: 26px 0 16px; }
+.nomintro .lead { font-size: 32px; }
+.nominees { display: flex; gap: 16px; justify-content: center; align-items: center; margin-top: 34px; }
+.nback { width: 76px; height: 96px; border-radius: 14px; border: 3px solid rgba(255, 255, 255, .85); background: linear-gradient(150deg, #3cc8f0, #1b5fbf); display: grid; place-items: center; font-family: var(--display); font-weight: 900; font-size: 40px; position: relative; animation: bob 2.4s ease-in-out infinite; }
+.nback:nth-child(2) { animation-delay: -.6s; } .nback:nth-child(3) { animation-delay: -1.2s; } .nback:nth-child(4) { animation-delay: -1.8s; }
+.nback b { position: absolute; top: -12px; left: -12px; width: 32px; height: 32px; border-radius: 50%; background: var(--gold); color: var(--ink); font-size: 16px; display: grid; place-items: center; }
+.ntext { font-weight: 800; font-size: 24px; color: var(--frost); margin-left: 10px; }
+.intro-medal { position: absolute; right: 120px; top: 150px; transform: rotate(10deg) scale(.8); opacity: .95; animation: medalswing 3s ease-in-out infinite; }
+@keyframes medalswing { 0%, 100% { transform: rotate(10deg) scale(.8); } 50% { transform: rotate(-4deg) scale(.82); } }
+.d-nomi1 { left: 150px; top: 520px; } .d-nomi2 { right: 220px; top: 560px; animation-delay: -1s; }
+
+/* medal */
+.medal { width: 200px; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+.medal .ribbon { position: relative; width: 110px; height: 70px; margin-bottom: -18px; }
+.medal .ribbon span { position: absolute; top: 0; width: 46px; height: 82px; }
+.medal .r1 { left: 8px; background: linear-gradient(#ff4d6d, #c8102e); transform: skewX(18deg); }
+.medal .r2 { right: 8px; background: linear-gradient(#4cc9f0, #1b5fbf); transform: skewX(-18deg); }
+.medal .disc { position: relative; width: 124px; height: 124px; border-radius: 50%; display: grid; place-items: center;
+  background: radial-gradient(circle at 35% 30%, #fff6c9, #ffd166 40%, #e0a526 70%, #b8860b);
+  box-shadow: inset 0 0 0 7px #f4c34f, inset 0 0 0 10px #b8860b, 0 10px 24px rgba(0, 0, 0, .35); }
+.medal .disc span { font-size: 70px; color: #b8860b; text-shadow: 0 2px 0 #fff3c4; line-height: 1; }
+.medal .plaque { margin-top: 10px; padding: 7px 16px; border-radius: 12px; background: linear-gradient(#fff3c4, #ffd166); color: var(--ink); font-family: var(--display); font-weight: 800; font-size: 17px; text-align: center; box-shadow: 0 6px 14px rgba(0, 0, 0, .3); white-space: nowrap; }
+.medal.flying { position: absolute; left: 0; top: 0; z-index: 5; filter: drop-shadow(0 0 30px rgba(255, 209, 102, .8)); }
+.medal.pinned { transform: scale(.62); transform-origin: 100% 0; animation: medalswing2 2.6s ease-in-out infinite; filter: drop-shadow(0 0 18px rgba(255, 209, 102, .7)); }
+@keyframes medalswing2 { 0%, 100% { transform: scale(.62) rotate(-5deg); } 50% { transform: scale(.62) rotate(5deg); } }
+.winflash { position: absolute; inset: 0; background: radial-gradient(circle at 50% 40%, rgba(255, 209, 102, .35), rgba(4, 14, 36, .55) 60%); display: grid; place-items: end center; padding-bottom: 150px; }
+.wintitle { font-family: var(--display); font-weight: 900; font-size: 44px; color: #fff; background: rgba(4, 14, 36, .82); border: 3px solid var(--gold); padding: 14px 34px; border-radius: 999px; box-shadow: 0 10px 30px rgba(0, 0, 0, .4); }
+.conf { position: absolute; left: 0; top: 0; width: 12px; height: 18px; border-radius: 2px; }
+.nomonly { display: none; }
+body[data-slide="nom"] .nomonly { display: inline-block; }
+.guest-medal { margin: 18px auto 6px; transform: scale(.9); }
+.guest-medal .plaque { white-space: normal; }

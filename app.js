@@ -77,13 +77,49 @@
   }
   const blobToDataURL = (b) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
 
+  function medalEl(title, cls) {
+    return h("div", { class: "medal " + (cls || "") },
+      h("div", { class: "ribbon" }, h("span", { class: "r1" }), h("span", { class: "r2" })),
+      h("div", { class: "disc" }, h("span", { text: "★" })),
+      h("div", { class: "plaque", text: title }));
+  }
+  let actx = null;
+  function audio() {
+    try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume(); } catch (e) { actx = null; }
+    return actx;
+  }
+  function fanfare() {
+    const a = audio(); if (!a) return;
+    const master = a.createGain(); master.gain.value = 0.2; master.connect(a.destination);
+    const lp = a.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2600; lp.connect(master);
+    const t0 = a.currentTime + 0.05;
+    const notes = [[392, 0, .12], [392, .14, .12], [392, .28, .12], [523.25, .42, .5], [466.16, .96, .14], [523.25, 1.12, .14], [659.25, 1.28, .3], [783.99, 1.6, 1.1]];
+    notes.forEach(([f, t, d]) => {
+      [["sawtooth", 1, .5], ["square", .5, .25], ["triangle", 2, .2]].forEach(([type, mul, vol]) => {
+        const o = a.createOscillator(), g = a.createGain();
+        o.type = type; o.frequency.value = f * mul;
+        g.gain.setValueAtTime(0, t0 + t);
+        g.gain.linearRampToValueAtTime(vol, t0 + t + .02);
+        g.gain.setValueAtTime(vol, t0 + t + d * .7);
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + t + d + .15);
+        o.connect(g); g.connect(lp); o.start(t0 + t); o.stop(t0 + t + d + .2);
+      });
+    });
+    const len = a.sampleRate * 1.2, buf = a.createBuffer(1, len, a.sampleRate), ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+    const n = a.createBufferSource(), ng = a.createGain(), hp = a.createBiquadFilter();
+    hp.type = "highpass"; hp.frequency.value = 5000; ng.gain.value = .35;
+    n.buffer = buf; n.connect(hp); hp.connect(ng); ng.connect(master); n.start(t0 + 1.6);
+  }
+  ["pointerdown", "keydown"].forEach((ev) => document.addEventListener(ev, () => { if (IS_HOST) audio(); }, { passive: true }));
+
   // ---------- slides ----------
   const SLIDES = [
     { type: "title", title: "Начало" },
     { type: "intro", title: "Привет!" },
     { type: "stats", title: "Итоги года" },
     { type: "team", title: "Наша HR-семья" },
-    ...CONTENT.nominations.map((n) => ({ type: "nom", title: n.title, nom: n })),
+    ...CONTENT.nominations.flatMap((n, k) => [{ type: "nomIntro", title: "Номинация: " + n.title, nom: n, k }, { type: "nom", title: n.title + " · истории", nom: n }]),
     ...CONTENT.dump.map((d) => ({ type: "dump", title: d.title, dump: d })),
     { type: "thanks", title: "Спасибо!" }
   ];
@@ -94,6 +130,9 @@
   };
   const curSlide = () => SLIDES[getState().slide];
   const media = (slot) => safeUrl(store.kv["m:" + slot]);
+  const revealed = (nomId, n) => { const r = store.kv["rev:" + nomId]; return Array.from({ length: n }, (_, i) => !!(Array.isArray(r) && r[i])); };
+  const vstate = (nomId) => { const v = store.kv["vs:" + nomId]; return v === "open" || v === "done" ? v : "closed"; };
+  const winner = (nomId) => { const w = store.kv["win:" + nomId]; return w && Array.isArray(w.opts) && w.opts.length ? w : null; };
   function tally(nomId) {
     const counts = [0, 0, 0, 0], by = {};
     for (const v of Object.values(store.votes)) {
@@ -408,16 +447,35 @@
           h("div", { class: "teameditor" }),
           dog(0, "d-team")
         );
+      } else if (s.type === "nomIntro") {
+        const n = s.nom;
+        el.append(
+          h("div", { class: "nomintro" },
+            h("div", { class: "pill", text: "Номинация " + (s.k + 1) + " из " + CONTENT.nominations.length }),
+            h("h1", { class: "mega center", text: n.title }),
+            h("p", { class: "lead center", text: n.lead }),
+            h("div", { class: "nominees" }, n.stories.map((x, k) => h("span", { class: "nback" }, h("b", { text: String(k + 1) }), "?")),
+              h("span", { class: "ntext", text: n.stories.length + " истории в борьбе за медаль" }))),
+          medalEl(n.title, "intro-medal"),
+          dog(s.k, "d-nomi1"), dog(s.k + 1, "d-nomi2")
+        );
       } else if (s.type === "nom") {
         const n = s.nom;
         const grid = h("div", { class: "cards n" + n.stories.length });
         n.stories.forEach((st, k) => {
-          grid.append(h("div", { class: "card", "data-opt": k, onclick: () => toggleCard(k) },
+          grid.append(h("div", { class: "card closed", "data-opt": k, onclick: () => cardClick(k) },
             h("div", { class: "num", text: String(k + 1) }),
-            slot(n.id + "-" + k, st.title, "cardslot"),
-            h("h3", { text: st.title }),
-            h("p", { text: st.short }),
-            h("div", { class: "vbar" }, h("span", { class: "vfill" }), h("b", { class: "vcount", text: "0" }))
+            h("div", { class: "pin" }),
+            h("div", { class: "inner" },
+              h("div", { class: "face front" },
+                slot(n.id + "-" + k, st.title, "cardslot"),
+                h("h3", { text: st.title }),
+                h("p", { text: st.short }),
+                h("div", { class: "vbar" }, h("span", { class: "vfill" }), h("b", { class: "vcount", text: "0" }))),
+              h("div", { class: "face back" },
+                h("div", { class: "bq", text: "?" }),
+                dogCanvas(k, 6),
+                h("div", { class: "bhint", text: "Нажмите или клавиша " + (k + 1) })))
           ));
         });
         el.append(
@@ -426,7 +484,8 @@
             h("h2", { class: "nomtitle", text: n.title }),
             h("p", { class: "nomlead", text: n.lead })),
           grid,
-          h("div", { class: "thinking", text: "🤔 думают" })
+          h("div", { class: "thinking", text: "🤔 думают" }),
+          h("div", { class: "vbanner" })
         );
       } else if (s.type === "dump") {
         const d = s.dump;
@@ -487,11 +546,34 @@
       const st = getState();
       if (st.open != null) T.setKV("state", { slide: st.slide, open: null });
     }
-    function toggleCard(k) {
+    function cardClick(k) {
       const st = getState();
       const s = SLIDES[st.slide];
       if (s.type !== "nom" || k >= s.nom.stories.length) return;
+      const rev = revealed(s.nom.id, s.nom.stories.length);
+      if (!rev[k]) {
+        rev[k] = true;
+        T.setKV("rev:" + s.nom.id, rev);
+        T.setKV("state", { slide: st.slide, open: k });
+        return;
+      }
       T.setKV("state", { slide: st.slide, open: st.open === k ? null : k });
+    }
+    function setVoting(on) {
+      const s = curSlide();
+      if (s.type !== "nom") { toast("Голосование включается на слайде с карточками"); return; }
+      if (on) { T.setKV("win:" + s.nom.id, null); T.setKV("vs:" + s.nom.id, "open"); }
+      else T.setKV("vs:" + s.nom.id, "closed");
+    }
+    function finishVoting() {
+      const s = curSlide();
+      if (s.type !== "nom") { toast("Итоги подводятся на слайде с карточками"); return; }
+      const t = tally(s.nom.id);
+      if (!t.total) { toast("Пока нет ни одного голоса"); return; }
+      const max = Math.max(...t.counts);
+      const opts = t.counts.map((c, i) => (c === max ? i : -1)).filter((i) => i >= 0 && i < s.nom.stories.length);
+      T.setKV("vs:" + s.nom.id, "done");
+      T.setKV("win:" + s.nom.id, { opts, ts: Date.now() });
     }
     function go(n) {
       n = Math.max(0, Math.min(SLIDES.length - 1, n));
@@ -517,6 +599,8 @@
         h("span", { class: "counter" }),
         h("button", { onclick: () => go(getState().slide + 1), title: "Вперёд (→ / пробел)" }, "▶"),
         h("button", { onclick: () => panel.classList.toggle("open"), title: "Панель QR (Q)" }, "QR"),
+        h("button", { class: "nomonly", onclick: () => setVoting(vstate(curSlide().nom ? curSlide().nom.id : "") !== "open"), title: "Открыть/закрыть голосование (V)" }, "🗳 Голосование"),
+        h("button", { class: "nomonly", onclick: finishVoting, title: "Подвести итоги сейчас (W)" }, "🏅 Итоги"),
         h("button", { class: "editbtn", onclick: toggleEdit, title: "Режим правки (E)" }, "✎ Правка"),
         h("button", { onclick: toggleFull, title: "Полный экран (F)" }, "⛶"),
         h("span", { class: "editonly" },
@@ -539,7 +623,9 @@
       const st = getState();
       if (["ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); go(st.slide + 1); }
       else if (["ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); go(st.slide - 1); }
-      else if (/^[1-4]$/.test(e.key)) toggleCard(+e.key - 1);
+      else if (/^[1-4]$/.test(e.key)) cardClick(+e.key - 1);
+      else if (["v", "V", "м", "М"].includes(e.key)) setVoting(vstate(curSlide().nom ? curSlide().nom.id : "") !== "open");
+      else if (["w", "W", "ц", "Ц"].includes(e.key)) finishVoting();
       else if (e.key === "Escape") closeOverlay();
       else if (e.key === "q" || e.key === "Q" || e.key === "й" || e.key === "Й") panel.classList.toggle("open");
       else if (e.key === "e" || e.key === "E" || e.key === "у" || e.key === "У") toggleEdit();
@@ -555,7 +641,7 @@
         const cur = slidesEl.children[st.slide];
         const loader = cur.querySelector(".loader");
         if (loader) { loader.classList.remove("play"); void loader.offsetWidth; loader.classList.add("play"); }
-        stage.dataset.type = s.type;
+        stage.dataset.type = s.type; document.body.dataset.slide = s.type;
         lastSlide = st.slide; layoutDirty = true;
         avatars.forEach((a) => (a.wt = 0));
       }
@@ -564,7 +650,7 @@
       stage.querySelectorAll(".pcount").forEach((el) => (el.textContent = String(n)));
       applyMedia();
       renderHotspots();
-      if (s.type === "nom") updateVotes(s.nom);
+      if (s.type === "nom") { updateNom(s.nom, st); updateVotes(s.nom); }
       // overlay
       if (!popPerson) {
         if (s.type === "nom" && st.open != null && s.nom.stories[st.open]) {
@@ -584,6 +670,89 @@
       syncAvatars();
       layoutDirty = true;
     }
+    let autoOpenT = 0, autoFinishT = 0;
+    const medalSeen = {}, animating = new Set();
+    function updateNom(nom, st) {
+      const cur = slidesEl.children[st.slide];
+      const n = nom.stories.length;
+      const rev = revealed(nom.id, n);
+      const vs = vstate(nom.id);
+      const win = winner(nom.id);
+      cur.classList.toggle("vopen", vs === "open");
+      cur.classList.toggle("vdone", vs === "done");
+      cur.querySelectorAll(".card").forEach((c, k) => c.classList.toggle("closed", !rev[k]));
+      const banner = cur.querySelector(".vbanner");
+      const left = rev.filter((x) => !x).length;
+      banner.textContent = vs === "open" ? "🗳 Голосование открыто — голосуйте с телефонов!" :
+        vs === "done" ? (win ? "🏅 Победитель номинации «" + nom.title + "»" : "Голосование завершено") :
+        left ? "Открываем истории: осталось " + left : "Все истории прочитаны";
+      // автооткрытие голосования, когда все карточки открыты и прочитаны
+      clearTimeout(autoOpenT);
+      if (vs === "closed" && !left && st.open == null && !win)
+        autoOpenT = setTimeout(() => { const s2 = curSlide(); if (s2.nom === nom && vstate(nom.id) === "closed" && getState().open == null) T.setKV("vs:" + nom.id, "open"); }, 900);
+      // автоитоги, когда проголосовали все
+      clearTimeout(autoFinishT);
+      const players = Object.keys(store.players).length;
+      if (vs === "open" && players > 0 && tally(nom.id).total >= players)
+        autoFinishT = setTimeout(() => { const s2 = curSlide(); if (s2.nom === nom && vstate(nom.id) === "open" && tally(nom.id).total >= Object.keys(store.players).length) finishVoting(); }, 2200);
+      // медаль
+      if (win && medalSeen[nom.id] !== win.ts) {
+        medalSeen[nom.id] = win.ts;
+        if (Date.now() - win.ts < 20000 && !document.hidden) playMedal(nom, win.opts, cur);
+      }
+      renderPins(nom, cur, win);
+    }
+    function renderPins(nom, cur, win) {
+      cur.querySelectorAll(".card").forEach((c, k) => {
+        const on = !!(win && win.opts.includes(k)) && !animating.has(nom.id + k);
+        c.classList.toggle("winner", on);
+        const pin = c.querySelector(".pin");
+        if (on && !pin.firstChild) pin.append(medalEl(nom.title, "pinned"));
+        if (!on && pin.firstChild) pin.replaceChildren();
+      });
+    }
+    function playMedal(nom, opts, cur) {
+      fanfare();
+      const cards = [...cur.querySelectorAll(".card")];
+      const flash = h("div", { class: "winflash" }, h("div", { class: "wintitle", text: opts.length > 1 ? "Ничья! Медали получают сразу несколько историй" : "И медаль получает…" }));
+      fxLayer.append(flash);
+      flash.animate([{ opacity: 0 }, { opacity: 1, offset: .1 }, { opacity: 1, offset: .7 }, { opacity: 0 }], { duration: 3000, fill: "forwards" }).onfinish = () => flash.remove();
+      confetti(SW / 2, SH / 2 - 120, 90);
+      opts.forEach((o, i) => {
+        if (!cards[o]) return;
+        animating.add(nom.id + o);
+        const r = rectIn(cards[o]);
+        const m = medalEl(nom.title, "flying");
+        fxLayer.append(m);
+        const cx = SW / 2 - 100 + (i - (opts.length - 1) / 2) * 240, cy = SH / 2 - 230;
+        const tx = r.x + r.w - 122, ty = r.y - 118;
+        m.animate([
+          { transform: `translate(${cx}px,${cy + 200}px) scale(.2) rotate(-40deg)`, opacity: 0 },
+          { transform: `translate(${cx}px,${cy}px) scale(1.9) rotate(8deg)`, opacity: 1, offset: .22 },
+          { transform: `translate(${cx}px,${cy}px) scale(1.75) rotate(-5deg)`, opacity: 1, offset: .55 },
+          { transform: `translate(${tx}px,${ty}px) scale(.62) rotate(0deg)`, opacity: 1 }
+        ], { duration: 3400, delay: i * 300, easing: "cubic-bezier(.3,.7,.2,1)", fill: "forwards" }).onfinish = () => {
+          m.remove(); animating.delete(nom.id + o);
+          renderPins(nom, cur, winner(nom.id));
+          confetti(r.x + r.w / 2, r.y + 20, 60);
+          cards[o].animate([{ transform: "scale(1)" }, { transform: "scale(1.06)" }, { transform: "scale(1)" }], { duration: 500, easing: "ease-out" });
+        };
+      });
+    }
+    function confetti(x, y, n) {
+      const colors = ["#ffd166", "#ff4d6d", "#4cc9f0", "#80ed99", "#f4a3ff", "#ffffff"];
+      for (let i = 0; i < n; i++) {
+        const c = h("div", { class: "conf", style: { background: colors[i % colors.length] } });
+        fxLayer.append(c);
+        const ang = rnd(0, Math.PI * 2), sp = rnd(150, 520);
+        const dx = Math.cos(ang) * sp, dy = Math.sin(ang) * sp * .6;
+        c.animate([
+          { transform: `translate(${x}px,${y}px) rotate(0deg)`, opacity: 1 },
+          { transform: `translate(${x + dx}px,${y + dy}px) rotate(${rnd(180, 540)}deg)`, opacity: 1, offset: .45 },
+          { transform: `translate(${x + dx * 1.2}px,${y + dy + rnd(250, 500)}px) rotate(${rnd(540, 900)}deg)`, opacity: 0 }
+        ], { duration: rnd(1600, 2600), easing: "cubic-bezier(.2,.7,.4,1)", fill: "forwards" }).onfinish = () => c.remove();
+      }
+    }
     function updateVotes(nom) {
       const t = tally(nom.id);
       const max = Math.max(1, ...t.counts);
@@ -591,7 +760,7 @@
       cur.querySelectorAll(".card").forEach((c, k) => {
         c.querySelector(".vcount").textContent = String(t.counts[k]);
         c.querySelector(".vfill").style.width = (t.counts[k] / max * 100) + "%";
-        c.classList.toggle("leader", t.total > 0 && t.counts[k] === max);
+        c.classList.toggle("leader", vstate(nom.id) !== "closed" && t.total > 0 && t.counts[k] === max);
       });
     }
 
@@ -620,7 +789,7 @@
     function layout() {
       layoutDirty = false;
       const st = getState(), s = SLIDES[st.slide];
-      if (s.type === "nom") {
+      if (s.type === "nom" && vstate(s.nom.id) !== "closed") {
         const t = tally(s.nom.id);
         const cards = [...slidesEl.children[st.slide].querySelectorAll(".card")].map(rectIn);
         const groups = cards.map(() => []), waiting = [];
@@ -703,7 +872,7 @@
       for (const id of bots) {
         if (!store.players[id]) { bots.delete(id); continue; }
         if (Math.random() < 0.12) T.reaction({ pid: id, kind: REACTIONS[(Math.random() * 4) | 0].kind, ts: Date.now() });
-        if (s.type === "nom") {
+        if (s.type === "nom" && vstate(s.nom.id) === "open") {
           const voted = store.votes[id + "|" + s.nom.id];
           if ((!voted && Math.random() < 0.35) || Math.random() < 0.03)
             T.vote({ player_id: id, nomination: s.nom.id, option: (Math.random() * s.nom.stories.length) | 0, updated_at: new Date().toISOString() });
@@ -784,11 +953,33 @@
       if (!me || building) { if (!building) openBuilder(); return; }
       const st = getState(), s = SLIDES[st.slide];
       const myVote = s.type === "nom" ? store.votes[me.id + "|" + s.nom.id] : null;
-      const sig = [st.slide, myVote ? myVote.option : "-", me.name, SPR.lookKey(me.look), !!store.players[me.id]].join("|");
+      const vs = s.nom ? vstate(s.nom.id) : "";
+      const win = s.nom ? winner(s.nom.id) : null;
+      const revN = s.nom ? revealed(s.nom.id, s.nom.stories.length).filter(Boolean).length : 0;
+      const sig = [st.slide, myVote ? myVote.option : "-", me.name, SPR.lookKey(me.look), !!store.players[me.id], vs, win ? win.ts : 0, revN].join("|");
       if (sig === lastSig) return;
       lastSig = sig;
       let body;
-      if (s.type === "nom") {
+      if (s.type === "nomIntro") {
+        body = h("section", { class: "watch" },
+          h("div", { class: "pill", text: "Следующая номинация" }),
+          h("h1", { text: s.nom.title }),
+          h("p", { class: "muted", text: s.nom.lead }),
+          medalEl(s.nom.title, "guest-medal"));
+      } else if (s.type === "nom" && vs === "closed") {
+        body = h("section", { class: "watch" },
+          h("div", { class: "pill", text: s.nom.title }),
+          h("h1", { text: "Слушаем истории 👂" }),
+          h("p", { class: "muted", text: "Открыто " + revN + " из " + s.nom.stories.length + ". Голосование откроется, когда прочитаем все." }),
+          dogCanvas(revN, 7));
+      } else if (s.type === "nom" && vs === "done") {
+        const titles = win ? win.opts.map((o) => s.nom.stories[o] && s.nom.stories[o].title).filter(Boolean) : [];
+        body = h("section", { class: "watch" },
+          h("div", { class: "pill", text: s.nom.title }),
+          medalEl(s.nom.title, "guest-medal"),
+          h("h1", { text: titles.length ? "Побеждает: " + titles.join(" и ") : "Голосование завершено" }),
+          myVote && s.nom.stories[myVote.option] ? h("p", { class: "muted", text: "Твой голос: " + s.nom.stories[myVote.option].title }) : null);
+      } else if (s.type === "nom") {
         body = h("section", { class: "vote" },
           h("div", { class: "pill", text: "Номинация" }),
           h("h1", { text: s.nom.title }),
@@ -818,6 +1009,7 @@
       );
     }
     async function vote(nom, k) {
+      if (vstate(nom.id) !== "open") { toast("Голосование уже закрыто"); return; }
       try { await T.vote({ player_id: me.id, nomination: nom.id, option: k, updated_at: new Date().toISOString() }); if (navigator.vibrate) navigator.vibrate(30); }
       catch (e) { console.error(e); toast("Голос не дошёл — попробуйте ещё раз"); }
     }
