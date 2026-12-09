@@ -113,14 +113,56 @@
   }
   ["pointerdown", "keydown"].forEach((ev) => document.addEventListener(ev, () => { if (IS_HOST) audio(); }, { passive: true }));
 
+  const STAT_PAGES = (() => { const per = CONTENT.statsPerSlide || 7, out = []; for (let i = 0; i < CONTENT.stats.length; i += per) out.push(CONTENT.stats.slice(i, i + per)); return out; })();
+  const statRev = (page, n) => { const r = store.kv["st:" + page]; return Array.from({ length: n }, (_, i) => !!(Array.isArray(r) && r[i])); };
+
+  // ---------- диаграммы для статистики ----------
+  const VCOL = ["#ffd166", "#4cc9f0", "#ff4d6d", "#80ed99"];
+  function svgEl(tag, attrs) { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; }
+  function vizEl(v) {
+    const box = h("div", { class: "viz viz-" + v.type });
+    if (v.type === "big") box.append(h("div", { class: "vbig", text: v.text }));
+    else if (v.type === "icons") box.append(h("div", { class: "vicons" }, Array.from({ length: v.n || 1 }, (_, i) => h("span", { style: { "--d": i * 0.15 + "s" }, text: v.icon }))));
+    else if (v.type === "stamp") box.append(h("div", { class: "vstamp", text: v.text }));
+    else if (v.type === "pie") {
+      const svg = svgEl("svg", { viewBox: "0 0 120 120", width: 150, height: 150, class: "vpie" });
+      let acc = 0; const total = v.parts.reduce((a, p) => a + p[0], 0);
+      v.parts.forEach((p, i) => {
+        const frac = p[0] / total, c = 2 * Math.PI * 42;
+        const seg = svgEl("circle", { cx: 60, cy: 60, r: 42, fill: "none", stroke: VCOL[i % VCOL.length], "stroke-width": 30,
+          "stroke-dasharray": (frac * c) + " " + c, "stroke-dashoffset": (-acc * c), transform: "rotate(-90 60 60)" });
+        seg.style.setProperty("--len", frac * c); acc += frac; svg.append(seg);
+      });
+      box.append(svg, h("div", { class: "vlegend" }, v.parts.map((p, i) => h("span", {}, h("i", { style: { background: VCOL[i % VCOL.length] } }), p[0] + "% " + p[1]))));
+    } else if (v.type === "gauge") {
+      const svg = svgEl("svg", { viewBox: "0 0 140 84", width: 200, height: 120, class: "vgauge" });
+      const L = Math.PI * 56;
+      svg.append(svgEl("path", { d: "M14 74 A56 56 0 0 1 126 74", fill: "none", class: "gtrack", "stroke-width": 16, "stroke-linecap": "round" }));
+      const f = svgEl("path", { d: "M14 74 A56 56 0 0 1 126 74", fill: "none", stroke: v.color || (v.pct >= 100 ? "#80ed99" : "#ff4d6d"), "stroke-width": 16, "stroke-linecap": "round", "stroke-dasharray": L, "stroke-dashoffset": L, class: "gfill" });
+      f.style.setProperty("--to", L * (1 - v.pct / 100)); f.style.setProperty("--L", L);
+      const t = svgEl("text", { x: 70, y: 72, "text-anchor": "middle", class: "gtext" }); t.textContent = v.text;
+      svg.append(f, t); box.append(svg);
+    } else if (v.type === "bars") {
+      const max = Math.max(...v.bars);
+      box.append(h("div", { class: "vbars" }, v.bars.map((b, i) => h("span", { style: { "--h": (b / max * 100) + "%", "--d": i * 0.08 + "s" } }))));
+    } else if (v.type === "hbars") {
+      const max = Math.max(...v.bars.map((b) => b[1]));
+      box.append(h("div", { class: "vhbars" }, v.bars.map((b, i) => h("div", { class: "hb" }, h("b", { text: b[0] }),
+        h("span", { class: "hbt" }, h("span", { class: "hbf", style: { "--w": Math.max(2, b[1] / max * 100) + "%", "--d": i * 0.2 + "s" } })), h("em", { text: String(b[1]) })))));
+    }
+    return box;
+  }
+
   // ---------- slides ----------
   const SLIDES = [
     { type: "title", title: "Начало" },
     { type: "intro", title: "Привет!" },
-    { type: "stats", title: "Итоги года" },
+    { type: "statsIntro", title: "Немного статистики" },
+    ...STAT_PAGES.map((items, page) => ({ type: "stats", title: "Статистика " + (page + 1) + "/" + STAT_PAGES.length, items, page })),
     { type: "team", title: "Наша HR-семья" },
     ...CONTENT.nominations.flatMap((n, k) => [{ type: "nomIntro", title: "Номинация: " + n.title, nom: n, k }, { type: "nom", title: n.title + " · истории", nom: n }]),
-    ...CONTENT.dump.map((d) => ({ type: "dump", title: d.title, dump: d })),
+    { type: "dumpIntro", title: "Как мы поддерживаем себя" },
+    ...CONTENT.dump.flatMap((d) => [{ type: "dumpTitle", title: d.rank + ". " + d.title, dump: d }, { type: "dumpPhotos", title: d.title + " · фото", dump: d }]),
     { type: "thanks", title: "Спасибо!" }
   ];
   const getState = () => {
@@ -419,18 +461,23 @@
           h("div", { class: "hosts" }, I.hosts.map((x) => h("div", { class: "hostcard" }, avatarCanvas(x.look, 8), h("b", { text: x.name })))),
           dog(1, "d-intro1"), dog(0, "d-intro2")
         );
+      } else if (s.type === "statsIntro") {
+        const I = CONTENT.statsIntro;
+        el.append(
+          h("div", { class: "sintro" },
+            h("div", { class: "pill", text: "Итоги года" }),
+            h("h1", { class: "mega center", text: I.title }),
+            h("p", { class: "lead center", text: I.sub }),
+            h("div", { class: "sdeco" }, vizEl({ type: "pie", parts: [[70, ""], [30, ""]] }), vizEl({ type: "bars", bars: [2, 4, 3, 6, 5, 8] }), vizEl({ type: "gauge", pct: 64, text: "?" }))),
+          dog(2, "d-stats"));
       } else if (s.type === "stats") {
-        const box = h("div", { class: "loader" },
-          h("div", { class: "lhead", text: "ЗАГРУЗКА ИТОГОВ 2026 ГОДА…" }),
-          CONTENT.stats.map(([label, cells, val], k) =>
-            h("div", { class: "lrow", style: { "--i": k } },
-              h("span", { class: "llabel", text: label }),
-              h("span", { class: "track" }, h("span", { class: "fill", style: { "--w": (cells / 14 * 100) + "%" } })),
-              h("span", { class: "lval", text: val })
-            )),
-          h("div", { class: "lfoot", style: { "--i": CONTENT.stats.length }, text: "ЗАГРУЗКА ЗАВЕРШЕНА. ДОБРО ПОЖАЛОВАТЬ НА FUCKUP NIGHT!" })
-        );
-        el.append(h("h2", { class: "stitle", text: "Итоги года, но по-честному" }), box, dog(2, "d-stats"));
+        el.append(
+          h("h2", { class: "stitle center", text: "Итоги года, но по-честному" }),
+          h("div", { class: "stiles n" + s.items.length }, s.items.map((it, k) =>
+            h("div", { class: "stile", "data-k": k, onclick: () => statClick(s.page, k) },
+              h("div", { class: "slabel", text: it.label }),
+              h("div", { class: "sq", text: "?" }),
+              h("div", { class: "sbody" }, vizEl(it.viz), h("div", { class: "svalue", text: it.value }))))));
       } else if (s.type === "team") {
         const photo = h("div", { class: "teamphoto" }, slot("team", "Общее фото команды", "teamslot"), h("div", { class: "hotspots" }));
         photo.addEventListener("click", (e) => {
@@ -487,16 +534,30 @@
           h("div", { class: "thinking", text: "🤔 думают" }),
           h("div", { class: "vbanner" })
         );
-      } else if (s.type === "dump") {
-        const d = s.dump;
-        const rot = [-6, 4, -3, 5, -5, 3];
+      } else if (s.type === "dumpIntro") {
+        const I = CONTENT.dumpIntro;
         el.append(
-          h("div", { class: "dumphead" },
-            h("div", { class: "rank", text: String(d.rank) }),
-            h("div", {}, h("div", { class: "pill", text: "Топ-3: как мы справляемся" }), h("h2", { class: "big", text: d.title }), h("p", { class: "lead", text: d.text }))),
-          h("div", { class: "polaroids" }, rot.map((r, k) => h("div", { class: "pol", style: { transform: `rotate(${r}deg)` } }, slot(d.id + "-" + k, "Фото " + (k + 1), "polslot")))),
-          dog(d.rank, "d-dump")
-        );
+          h("div", { class: "sintro" },
+            h("div", { class: "pill", text: "Финал" }),
+            h("h1", { class: "mega center", text: I.title }),
+            h("p", { class: "lead center", text: I.sub }),
+            h("div", { class: "ranks" }, CONTENT.dump.map((d) => h("div", { class: "rank small" }, String(d.rank))))),
+          dog(0, "d-nomi1"), dog(1, "d-nomi2"));
+      } else if (s.type === "dumpTitle") {
+        const d = s.dump;
+        el.append(
+          h("div", { class: "dtitle" },
+            h("div", { class: "rank huge", text: String(d.rank) }),
+            h("div", { class: "pill", text: "Топ-3: как мы справляемся" }),
+            h("h1", { class: "mega center", text: d.title }),
+            h("p", { class: "lead center", text: d.text })),
+          dog(d.rank, "d-dump"));
+      } else if (s.type === "dumpPhotos") {
+        const d = s.dump;
+        const rot = [-4, 3, -2, 4, -3, 2];
+        el.append(
+          h("div", { class: "dumphead" }, h("div", { class: "rank", text: String(d.rank) }), h("h2", { class: "big", text: d.title })),
+          h("div", { class: "polaroids grid" }, rot.map((r, k) => h("div", { class: "pol", style: { transform: `rotate(${r}deg)` } }, slot(d.id + "-" + k, "Фото " + (k + 1), "polslot")))));
       } else if (s.type === "thanks") {
         const t = CONTENT.thanks;
         el.append(
@@ -559,6 +620,30 @@
       }
       T.setKV("state", { slide: st.slide, open: st.open === k ? null : k });
     }
+    function statClick(page, k) {
+      const items = STAT_PAGES[page]; if (!items) return;
+      const rev = statRev(page, items.length); rev[k] = !rev[k];
+      T.setKV("st:" + page, rev);
+    }
+    function revealNextStat() {
+      const s = curSlide(); if (s.type !== "stats") return false;
+      const rev = statRev(s.page, s.items.length), k = rev.indexOf(false);
+      if (k < 0) return false;
+      rev[k] = true; T.setKV("st:" + s.page, rev); return true;
+    }
+    async function newGame() {
+      if (!confirm("Начать новую игру?\n\nУдалятся все человечки и голоса, карточки и статистика перевернутся обратно, презентация вернётся на первый слайд. Загруженные фото и метки на общем фото останутся.")) return;
+      try {
+        await T.resetAll(); bots.clear();
+        const keys = [];
+        CONTENT.nominations.forEach((n) => keys.push("rev:" + n.id, "vs:" + n.id, "win:" + n.id));
+        STAT_PAGES.forEach((_, i) => keys.push("st:" + i));
+        for (const k of keys) if (store.kv[k] != null) await T.setKV(k, null);
+        for (const k in medalSeen) delete medalSeen[k];
+        await T.setKV("state", { slide: 0, open: null });
+        toast("Новая игра! Все могут собирать человечков заново");
+      } catch (e) { console.error(e); toast("Не получилось сбросить: " + (e.message || e)); }
+    }
     function setVoting(on) {
       const s = curSlide();
       if (s.type !== "nom") { toast("Голосование включается на слайде с карточками"); return; }
@@ -605,7 +690,7 @@
         h("button", { onclick: toggleFull, title: "Полный экран (F)" }, "⛶"),
         h("span", { class: "editonly" },
           h("button", { onclick: async () => { if (confirm("Обнулить все голоса?")) { await T.resetVotes(); toast("Голоса обнулены"); } } }, "Обнулить голоса"),
-          h("button", { onclick: async () => { if (confirm("Удалить всех человечков и голоса? Участникам придётся собрать персонажа заново.")) { await T.resetAll(); bots.clear(); toast("Всё очищено"); } } }, "Очистить всё"),
+          h("button", { class: "newgame", onclick: newGame }, "🔄 Новая игра"),
           DEMO ? h("button", { onclick: addBots }, "🤖 +5 ботов") : null)
       );
       return b;
@@ -621,7 +706,7 @@
     function onKey(e) {
       if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
       const st = getState();
-      if (["ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); go(st.slide + 1); }
+      if (["ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); if (!revealNextStat()) go(st.slide + 1); }
       else if (["ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); go(st.slide - 1); }
       else if (/^[1-4]$/.test(e.key)) cardClick(+e.key - 1);
       else if (["v", "V", "м", "М"].includes(e.key)) setVoting(vstate(curSlide().nom ? curSlide().nom.id : "") !== "open");
@@ -651,6 +736,10 @@
       applyMedia();
       renderHotspots();
       if (s.type === "nom") { updateNom(s.nom, st); updateVotes(s.nom); }
+      if (s.type === "stats") {
+        const rev = statRev(s.page, s.items.length);
+        slidesEl.children[st.slide].querySelectorAll(".stile").forEach((t, k) => t.classList.toggle("on", rev[k]));
+      }
       // overlay
       if (!popPerson) {
         if (s.type === "nom" && st.open != null && s.nom.stories[st.open]) {
@@ -992,7 +1081,11 @@
         const msg = {
           title: "Твой человечек уже на экране — найди себя!",
           intro: "Церемония начинается. Смотри на большой экран 👀",
-          stats: "Грузим итоги года… Смотри на экран",
+          stats: "Итоги года в цифрах — смотри на экран 📊",
+          statsIntro: "Немного статистики… Смотри на экран 📊",
+          dumpIntro: "Как мы поддерживаем себя",
+          dumpTitle: "Как мы справляемся: смотри на экран",
+          dumpPhotos: "Фото на экране 📸",
           team: "Знакомимся с HR-семьёй",
           dump: "Как мы справляемся: смотри фото на экране",
           thanks: "Спасибо, что были с нами! С наступающим 🎄"
