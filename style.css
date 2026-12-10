@@ -60,8 +60,8 @@ body.host { overflow: hidden; background: #020a1a; }
 /* dogs */
 .dog { position: absolute; z-index: 5; animation: bob 2.2s ease-in-out infinite; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, .25)); }
 @keyframes bob { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-10px) rotate(3deg); } }
-.d-title1 { left: 700px; top: 600px; }
-.d-title2 { left: 860px; top: 650px; animation-delay: -.8s; }
+.d-title1 { left: 760px; top: 680px; }
+.d-title2 { left: 920px; top: 720px; animation-delay: -.8s; }
 .d-intro1 { right: 140px; top: 170px; }
 .d-intro2 { right: 300px; top: 640px; animation-delay: -1.1s; }
 .d-stats { right: 70px; top: 120px; }
@@ -424,3 +424,69 @@ body[data-slide="nom"] .nomonly { display: inline-block; }
 .personcard .ptext p { font-size: 30px; }
 .personcard.duo .ptext p { font-size: 25px; }
 .personcard.duo .duophotos img { width: 280px; height: 320px; }
+
+.personcard.trio { flex-direction: column; gap: 20px; width: 1240px; padding: 34px 40px; }
+.personcard.trio .duophotos img { width: 250px; height: 250px; }
+.personcard.trio .duophotos figcaption { font-size: 22px; }
+.personcard.trio .ptext { text-align: center; }
+.personcard.trio .ptext h2 { font-size: 42px; margin: 10px 0; }
+.personcard.trio .ptext p { font-size: 24px; }
+
+.stiles.n5 { grid-template-columns: repeat(6, 1fr); max-width: 1140px; }
+.stiles.n5 > * { grid-column: span 2; }
+.stiles.n5 > :nth-child(4) { grid-column: 2 / span 2; }
+
+/* ===== award intro ===== */
+.s-awardIntro { padding-top: 150px; }
+.awintro .mega { font-size: 84px; margin: 0 0 50px; }
+.awsteps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 34px; max-width: 1300px; margin: 0 auto; }
+.awstep { position: relative; background: #fff; color: var(--ink); border-radius: 28px; padding: 40px 30px 34px; text-align: center; box-shadow: 0 16px 40px rgba(3, 15, 40, .35); }
+.slide.active .awstep { animation: popin .6s cubic-bezier(.3, 1.5, .4, 1) both; animation-delay: var(--d); }
+.awnum { position: absolute; top: -26px; left: 50%; transform: translateX(-50%); width: 60px; height: 60px; border-radius: 50%; background: var(--gold); color: var(--ink); font-family: var(--display); font-weight: 900; font-size: 30px; display: grid; place-items: center; border: 5px solid #fff; }
+.awicon { font-size: 64px; line-height: 1; margin: 8px 0 14px; }
+.awstep h3 { font-family: var(--display); font-weight: 800; font-size: 32px; margin: 0 0 10px; }
+.awstep p { font-size: 22px; line-height: 1.35; font-weight: 600; color: #33507f; margin: 0; }
+.aw-medal { top: 110px; right: 70px; }
+
+/* ===== award per nomination ===== */
+.nomintro2 { display: grid; grid-template-columns: 1fr 380px; gap: 40px; align-items: center; height: 100%; padding: 0 20px 80px; position: relative; z-index: 2; }
+.nileft .mega { font-size: 88px; margin: 22px 0 14px; }
+.nileft .lead { font-size: 30px; max-width: 900px; }
+.nileft .nominees { justify-content: flex-start; }
+.awardbox { display: flex; flex-direction: column; align-items: center; text-align: center; background: rgba(255, 255, 255, .12); border: 2px solid rgba(255, 255, 255, .35); border-radius: 30px; padding: 30px 20px 34px; }
+.box-medal { transform: scale(1.25); margin: 20px 0 26px; animation: medalswing3 3s ease-in-out infinite; }
+@keyframes medalswing3 { 0%, 100% { transform: scale(1.25) rotate(-6deg); } 50% { transform: scale(1.25) rotate(6deg); } }
+.awwho { font-weight: 800; font-size: 24px; color: var(--frost); }
+.awname { font-family: var(--display); font-weight: 900; font-size: 36px; line-height: 1.1; color: var(--gold); margin-top: 6px; }
+.medal .disc span.ico { font-size: 62px; line-height: 1; text-shadow: none; filter: drop-shadow(0 2px 0 rgba(255, 255, 255, .6)); }
+.medal.m-silver .disc { background: radial-gradient(circle at 35% 30%, #ffffff, #dfe6ee 40%, #aeb9c6 70%, #7d8a99); box-shadow: inset 0 0 0 7px #cfd8e2, inset 0 0 0 10px #7d8a99, 0 10px 24px rgba(0, 0, 0, .35); }
+.medal.m-silver .disc span.ico { filter: grayscale(1) brightness(1.15) contrast(1.1) drop-shadow(0 2px 0 rgba(255, 255, 255, .8)); }
+.medal.m-silver .plaque { background: linear-gradient(#ffffff, #cfd8e2); }
+.medal.m-crystal .disc { background: radial-gradient(circle at 35% 30%, #ffffff, #dff6ff 40%, #9fdcf5 70%, #5bb7e0); box-shadow: inset 0 0 0 7px #c8efff, inset 0 0 0 10px #5bb7e0, 0 0 30px rgba(160, 230, 255, .8), 0 10px 24px rgba(0, 0, 0, .3); }
+.medal.m-crystal .plaque { background: linear-gradient(#ffffff, #c8efff); }
+.wintitle { max-width: 1300px; text-align: center; }
+/* nomination intro: dogs sit on the snow, away from text and award box */
+.dog.d-ni1 { left: 230px; top: auto; bottom: 30px; right: auto; }
+.dog.d-ni2 { left: 1180px; top: auto; bottom: 30px; right: auto; animation-delay: -1s; }
+.nomintro2 { grid-template-columns: 1fr 440px; }
+.awname { font-size: 34px; }
+.hl { color: var(--gold); font-weight: 900; }
+/* hobby photos: big portrait polaroids with captions */
+.polaroids.big { gap: 80px; margin-top: 30px; align-items: flex-start; }
+.polaroids.big .pol { padding: 14px 14px 12px; }
+.polaroids.big .polslot { width: 390px; height: 520px; }
+.polcap { font-family: var(--display); font-weight: 900; font-size: 30px; color: var(--ink); text-align: center; margin-top: 10px; }
+.polaroids.big .polslot.wide { width: 780px; height: 520px; }
+.bigtext p { white-space: pre-line; }
+.slot.fitc img { object-fit: contain; background: #fff; }
+.bigcard.wideimg { flex-direction: column; align-items: stretch; gap: 26px; }
+.bigcard.wideimg .bigimg { width: 100%; max-height: 300px; background: #fff; }
+/* zoomable story pictures */
+.bigimg { cursor: zoom-in; }
+.bigimgs { display: flex; flex-direction: column; gap: 14px; width: 500px; flex: none; max-height: 640px; }
+.bigimgs .bigimg { width: 100%; min-height: 0; flex: 1 1 auto; max-height: none; }
+.zoom { position: fixed; inset: 0; z-index: 5000; background: rgba(2, 8, 22, .92); display: grid; place-items: center; opacity: 0; pointer-events: none; transition: opacity .25s; cursor: zoom-out; }
+.zoom.on { opacity: 1; pointer-events: auto; }
+.zoom img { max-width: 94vw; max-height: 88vh; object-fit: contain; border-radius: 14px; box-shadow: 0 20px 80px rgba(0, 0, 0, .6); }
+.zhint { position: absolute; bottom: 18px; left: 0; right: 0; text-align: center; color: rgba(255, 255, 255, .7); font-weight: 700; font-size: 16px; }
+.bigimgs .bigimg:first-child { flex: none; height: auto; }

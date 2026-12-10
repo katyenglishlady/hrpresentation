@@ -77,11 +77,15 @@
   }
   const blobToDataURL = (b) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
 
-  function medalEl(title, cls) {
-    return h("div", { class: "medal " + (cls || "") },
+  const awardOf = (nom) => (nom && nom.award) || { name: nom ? nom.title : "HRэмми", icon: "★", metal: "gold" };
+  function hl(t) { return String(t || "").split(/\*\*(.+?)\*\*/).map((x, i) => i % 2 ? h("span", { class: "hl", text: x }) : document.createTextNode(x)); }
+  function medalEl(a, cls, noPlaque) {
+    if (typeof a === "string") a = { name: a, icon: "★", metal: "gold" };
+    const metal = ["gold", "silver", "crystal"].includes(a.metal) ? a.metal : "gold";
+    return h("div", { class: "medal m-" + metal + " " + (cls || "") },
       h("div", { class: "ribbon" }, h("span", { class: "r1" }), h("span", { class: "r2" })),
-      h("div", { class: "disc" }, h("span", { text: "★" })),
-      h("div", { class: "plaque", text: title }));
+      h("div", { class: "disc" }, h("span", { class: a.icon === "★" ? "star" : "ico", text: a.icon || "★" })),
+      noPlaque ? null : h("div", { class: "plaque", text: a.name }));
   }
   let actx = null;
   function audio() {
@@ -159,7 +163,8 @@
     { type: "intro", title: "Привет!" },
     { type: "statsIntro", title: "Немного статистики" },
     ...STAT_PAGES.map((items, page) => ({ type: "stats", title: "Статистика " + (page + 1) + "/" + STAT_PAGES.length, items, page })),
-    { type: "team", title: "Наша HR-семья" },
+    { type: "team", title: "Наша HR-команда" },
+    { type: "awardIntro", title: "Награждение" },
     ...CONTENT.nominations.flatMap((n, k) => [{ type: "nomIntro", title: "Номинация: " + n.title, nom: n, k }, { type: "nom", title: n.title + " · истории", nom: n }]),
     { type: "dumpIntro", title: "Как мы поддерживаем себя" },
     ...CONTENT.dump.flatMap((d) => [{ type: "dumpTitle", title: d.rank + ". " + d.title, dump: d }, { type: "dumpPhotos", title: d.title + " · фото", dump: d }]),
@@ -418,7 +423,7 @@
     }
     function applyMedia() {
       stage.querySelectorAll("[data-slot]").forEach((el) => {
-        const url = media(el.dataset.slot);
+        const url = media(el.dataset.slot) || el.dataset.def;
         const img = el.querySelector("img");
         if (url) { if (img.getAttribute("src") !== url) img.src = url; el.classList.add("has"); }
         else { img.removeAttribute("src"); el.classList.remove("has"); }
@@ -481,7 +486,7 @@
       } else if (s.type === "team") {
         const rot = [-4, 3, -2, 4, -3, 2, -5, 3, -2];
         el.append(
-          h("h2", { class: "stitle center", text: "Наша HR-семья" }),
+          h("h2", { class: "stitle center", text: "Наша HR-команда" }),
           h("p", { class: "hint center", text: "Нажмите на человека, чтобы узнать, кто есть кто" }),
           h("div", { class: "teampols" }, CONTENT.team.map((p, k) =>
             h("button", { class: "tpol", style: { "--r": rot[k % rot.length] + "deg" }, onclick: () => showPerson(p) },
@@ -489,17 +494,33 @@
               h("span", { class: "tname", text: p.name })))),
           dog(0, "d-team")
         );
+      } else if (s.type === "awardIntro") {
+        const A = CONTENT.awardIntro;
+        el.append(
+          h("div", { class: "awintro" },
+            h("h1", { class: "mega center", text: A.title }),
+            h("div", { class: "awsteps" }, A.steps.map((x, k) =>
+              h("div", { class: "awstep", style: { "--d": (0.25 + k * 0.25) + "s" } },
+                h("div", { class: "awnum", text: String(k + 1) }),
+                h("div", { class: "awicon", text: x.icon }),
+                h("h3", { text: x.title }),
+                h("p", { text: x.text }))))),
+          medalEl("HRэмми", "intro-medal aw-medal"));
       } else if (s.type === "nomIntro") {
         const n = s.nom;
         el.append(
-          h("div", { class: "nomintro" },
-            h("div", { class: "pill", text: "Номинация " + (s.k + 1) + " из " + CONTENT.nominations.length }),
-            h("h1", { class: "mega center", text: n.title }),
-            h("p", { class: "lead center", text: n.lead }),
-            h("div", { class: "nominees" }, n.stories.map((x, k) => h("span", { class: "nback" }, h("b", { text: String(k + 1) }), "?")),
-              h("span", { class: "ntext", text: n.stories.length + " истории в борьбе за медаль" }))),
-          medalEl(n.title, "intro-medal"),
-          dog(s.k, "d-nomi1"), dog(s.k + 1, "d-nomi2")
+          h("div", { class: "nomintro2" },
+            h("div", { class: "nileft" },
+              h("div", { class: "pill", text: "Номинация " + (s.k + 1) + " из " + CONTENT.nominations.length }),
+              h("h1", { class: "mega", text: n.title }),
+              h("p", { class: "lead" }, ...hl(n.lead)),
+              h("div", { class: "nominees" }, n.stories.map((x, k) => h("span", { class: "nback" }, h("b", { text: String(k + 1) }), "?")),
+                h("span", { class: "ntext", text: n.stories.length + " истории в борьбе за награду" }))),
+            h("div", { class: "awardbox" },
+              medalEl(awardOf(n), "box-medal", true),
+              h("div", { class: "awwho", text: "Кому же достанется…" }),
+              h("div", { class: "awname", text: awardOf(n).name }))),
+          dog(s.k, "d-ni1"), dog(s.k + 1, "d-ni2")
         );
       } else if (s.type === "nom") {
         const n = s.nom;
@@ -510,7 +531,7 @@
             h("div", { class: "pin" }),
             h("div", { class: "inner" },
               h("div", { class: "face front" },
-                slot(n.id + "-" + k, st.title, "cardslot"),
+                (() => { const sl = slot(n.id + "-" + k, st.title, "cardslot"); if (st.img) { sl.dataset.def = st.img; if (/\.png$/i.test(st.img)) sl.classList.add("fitc"); } return sl; })(),
                 h("h3", { text: st.title }),
                 h("p", { text: st.short }),
                 h("div", { class: "vbar" }, h("span", { class: "vfill" }), h("b", { class: "vcount", text: "0" }))),
@@ -524,7 +545,7 @@
           h("div", { class: "nomhead" },
             h("div", { class: "pill", text: "Номинация" }),
             h("h2", { class: "nomtitle", text: n.title }),
-            h("p", { class: "nomlead", text: n.lead })),
+            h("p", { class: "nomlead" }, ...hl(n.lead))),
           grid,
           h("div", { class: "thinking", text: "🤔 думают" }),
           h("div", { class: "vbanner" })
@@ -552,7 +573,13 @@
         const rot = [-4, 3, -2, 4, -3, 2];
         el.append(
           h("div", { class: "dumphead" }, h("div", { class: "rank", text: String(d.rank) }), h("h2", { class: "big", text: d.title })),
-          h("div", { class: "polaroids grid" }, rot.map((r, k) => h("div", { class: "pol", style: { transform: `rotate(${r}deg)` } }, slot(d.id + "-" + k, "Фото " + (k + 1), "polslot")))));
+          Array.isArray(d.photos) && d.photos.length
+            ? h("div", { class: "polaroids big" }, d.photos.map((p, k) => {
+                const sl = slot(d.id + "-" + k, p.cap || "Фото " + (k + 1), "polslot" + (p.wide ? " wide" : ""));
+                if (p.src) sl.dataset.def = p.src;
+                return h("div", { class: "pol", style: { transform: `rotate(${rot[k % rot.length]}deg)` } }, sl, h("div", { class: "polcap", text: p.cap || "" }));
+              }))
+            : h("div", { class: "polaroids grid" }, rot.map((r, k) => h("div", { class: "pol", style: { transform: `rotate(${r}deg)` } }, slot(d.id + "-" + k, "Фото " + (k + 1), "polslot")))));
       } else if (s.type === "thanks") {
         const t = CONTENT.thanks;
         el.append(
@@ -572,9 +599,9 @@
       const grp = p.group && CONTENT.teamGroups && CONTENT.teamGroups[p.group];
       if (grp) {
         const people = CONTENT.team.filter((x) => x.group === p.group);
-        overlay.replaceChildren(h("div", { class: "personcard duo" },
+        overlay.replaceChildren(h("div", { class: "personcard duo" + (people.length > 2 ? " trio" : "") },
           h("div", { class: "duophotos" }, people.map((x) => h("figure", {}, h("img", { src: x.photo, alt: x.name }), h("figcaption", { text: x.name })))),
-          h("div", { class: "ptext" }, h("div", { class: "pill", text: grp.role }), h("h2", { text: people.map((x) => x.name).join(" и ") }), h("p", { text: grp.text }))));
+          h("div", { class: "ptext" }, h("div", { class: "pill", text: grp.role }), h("h2", { text: grp.title || people.map((x) => x.name).join(" и ") }), h("p", { text: grp.text }))));
       } else {
         overlay.replaceChildren(h("div", { class: "personcard solo" },
           h("img", { class: "pphoto", src: p.photo, alt: p.name }),
@@ -582,6 +609,12 @@
       }
       overlay.classList.add("on");
     }
+    function openZoom(src) {
+      let z = $(".zoom");
+      if (!z) { z = h("div", { class: "zoom", onclick: closeZoom }, h("img", { alt: "" }), h("div", { class: "zhint", text: "Нажмите или Esc, чтобы закрыть" })); document.body.append(z); }
+      z.querySelector("img").src = src; z.classList.add("on");
+    }
+    function closeZoom() { const z = $(".zoom"); if (z && z.classList.contains("on")) { z.classList.remove("on"); return true; } return false; }
     function closeOverlay() {
       if (popPerson) { popPerson = null; overlay.classList.remove("on"); return; }
       const st = getState();
@@ -691,7 +724,7 @@
       else if (/^[1-4]$/.test(e.key)) cardClick(+e.key - 1);
       else if (["v", "V", "м", "М"].includes(e.key)) setVoting(vstate(curSlide().nom ? curSlide().nom.id : "") !== "open");
       else if (["w", "W", "ц", "Ц"].includes(e.key)) finishVoting();
-      else if (e.key === "Escape") closeOverlay();
+      else if (e.key === "Escape") { if (!closeZoom()) closeOverlay(); }
       else if (e.key === "q" || e.key === "Q" || e.key === "й" || e.key === "Й") panel.classList.toggle("open");
       else if (e.key === "e" || e.key === "E" || e.key === "у" || e.key === "У") toggleEdit();
       else if (e.key === "f" || e.key === "F" || e.key === "а" || e.key === "А") toggleFull();
@@ -723,10 +756,16 @@
       // overlay
       if (!popPerson) {
         if (s.type === "nom" && st.open != null && s.nom.stories[st.open]) {
-          const k = st.open, story = s.nom.stories[k], url = media(s.nom.id + "-" + k);
-          overlay.replaceChildren(h("div", { class: "bigcard" },
+          const k = st.open, story = s.nom.stories[k], url = media(s.nom.id + "-" + k) || story.img || null;
+          overlay.replaceChildren(h("div", { class: "bigcard" + (story.wideImg && url ? " wideimg" : "") },
             h("div", { class: "num", text: String(k + 1) }),
-            url ? h("img", { class: "bigimg", src: url, alt: "" }) : null,
+            (() => {
+              const list = [url, ...(Array.isArray(story.imgs) ? story.imgs : [])].filter(Boolean);
+              const im = (src) => h("img", { class: "bigimg", src, alt: "", title: "Нажмите, чтобы приблизить", onclick: (e) => { e.stopPropagation(); openZoom(src); } });
+              if (!list.length) return null;
+              if (list.length === 1) return im(list[0]);
+              return h("div", { class: "bigimgs" }, list.map(im));
+            })(),
             h("div", { class: "bigtext" }, h("div", { class: "pill", text: s.nom.title }), h("h2", { text: story.title }), h("p", { text: story.text }))));
           overlay.classList.add("on");
           slidesEl.children[st.slide].querySelectorAll(".card").forEach((c, i) => c.classList.toggle("opened", i === k));
@@ -776,14 +815,14 @@
         const on = !!(win && win.opts.includes(k)) && !animating.has(nom.id + k);
         c.classList.toggle("winner", on);
         const pin = c.querySelector(".pin");
-        if (on && !pin.firstChild) pin.append(medalEl(nom.title, "pinned"));
+        if (on && !pin.firstChild) pin.append(medalEl(awardOf(nom), "pinned"));
         if (!on && pin.firstChild) pin.replaceChildren();
       });
     }
     function playMedal(nom, opts, cur) {
       fanfare();
       const cards = [...cur.querySelectorAll(".card")];
-      const flash = h("div", { class: "winflash" }, h("div", { class: "wintitle", text: opts.length > 1 ? "Ничья! Медали получают сразу несколько историй" : "И медаль получает…" }));
+      const flash = h("div", { class: "winflash" }, h("div", { class: "wintitle", text: (opts.length > 1 ? "Ничья! «" + awardOf(nom).name + "» получают сразу несколько историй" : "«" + awardOf(nom).name + "» получает…") }));
       fxLayer.append(flash);
       flash.animate([{ opacity: 0 }, { opacity: 1, offset: .1 }, { opacity: 1, offset: .7 }, { opacity: 0 }], { duration: 3000, fill: "forwards" }).onfinish = () => flash.remove();
       confetti(SW / 2, SH / 2 - 120, 90);
@@ -791,7 +830,7 @@
         if (!cards[o]) return;
         animating.add(nom.id + o);
         const r = rectIn(cards[o]);
-        const m = medalEl(nom.title, "flying");
+        const m = medalEl(awardOf(nom), "flying");
         fxLayer.append(m);
         const cx = SW / 2 - 100 + (i - (opts.length - 1) / 2) * 240, cy = SH / 2 - 230;
         const tx = r.x + r.w - 122, ty = r.y - 118;
@@ -1033,8 +1072,8 @@
         body = h("section", { class: "watch" },
           h("div", { class: "pill", text: "Следующая номинация" }),
           h("h1", { text: s.nom.title }),
-          h("p", { class: "muted", text: s.nom.lead }),
-          medalEl(s.nom.title, "guest-medal"));
+          h("p", { class: "muted" }, ...hl(s.nom.lead)),
+          medalEl(awardOf(s.nom), "guest-medal"));
       } else if (s.type === "nom" && vs === "closed") {
         body = h("section", { class: "watch" },
           h("div", { class: "pill", text: s.nom.title }),
@@ -1045,7 +1084,7 @@
         const titles = win ? win.opts.map((o) => s.nom.stories[o] && s.nom.stories[o].title).filter(Boolean) : [];
         body = h("section", { class: "watch" },
           h("div", { class: "pill", text: s.nom.title }),
-          medalEl(s.nom.title, "guest-medal"),
+          medalEl(awardOf(s.nom), "guest-medal"),
           h("h1", { text: titles.length ? "Побеждает: " + titles.join(" и ") : "Голосование завершено" }),
           myVote && s.nom.stories[myVote.option] ? h("p", { class: "muted", text: "Твой голос: " + s.nom.stories[myVote.option].title }) : null);
       } else if (s.type === "nom") {
@@ -1066,7 +1105,8 @@
           dumpIntro: "Как мы поддерживаем себя",
           dumpTitle: "Как мы справляемся: смотри на экран",
           dumpPhotos: "Фото на экране 📸",
-          team: "Знакомимся с HR-семьёй",
+          team: "Знакомимся с HR-командой",
+          awardIntro: "Переходим к награждению! Скоро голосуем 🏅",
           dump: "Как мы справляемся: смотри фото на экране",
           thanks: "Спасибо, что были с нами! С наступающим 🎄"
         }[s.type];
