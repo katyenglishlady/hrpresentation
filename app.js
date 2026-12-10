@@ -479,19 +479,14 @@
               h("div", { class: "sq", text: "?" }),
               h("div", { class: "sbody" }, vizEl(it.viz), h("div", { class: "svalue", text: it.value }))))));
       } else if (s.type === "team") {
-        const photo = h("div", { class: "teamphoto" }, slot("team", "Общее фото команды", "teamslot"), h("div", { class: "hotspots" }));
-        photo.addEventListener("click", (e) => {
-          if (!editing || !placing) return;
-          const r = photo.getBoundingClientRect();
-          const x = (e.clientX - r.left) / r.width * 100, y = (e.clientY - r.top) / r.height * 100;
-          const hs = Object.assign({}, store.kv.hs || {}); hs[placing] = { x: +x.toFixed(2), y: +y.toFixed(2) };
-          T.setKV("hs", hs); placing = null; renderTeamEditor();
-        });
+        const rot = [-4, 3, -2, 4, -3, 2, -5, 3, -2];
         el.append(
-          h("h2", { class: "stitle", text: "Наша HR-семья" }),
-          h("p", { class: "hint", text: "Нажмите на человека, чтобы узнать, кто есть кто" }),
-          photo,
-          h("div", { class: "teameditor" }),
+          h("h2", { class: "stitle center", text: "Наша HR-семья" }),
+          h("p", { class: "hint center", text: "Нажмите на человека, чтобы узнать, кто есть кто" }),
+          h("div", { class: "teampols" }, CONTENT.team.map((p, k) =>
+            h("button", { class: "tpol", style: { "--r": rot[k % rot.length] + "deg" }, onclick: () => showPerson(p) },
+              h("img", { src: p.photo, alt: p.name, loading: "eager" }),
+              h("span", { class: "tname", text: p.name })))),
           dog(0, "d-team")
         );
       } else if (s.type === "nomIntro") {
@@ -570,36 +565,21 @@
       return el;
     }
 
-    function renderTeamEditor() {
-      const box = stage.querySelector(".teameditor");
-      if (!box) return;
-      box.replaceChildren();
-      if (!editing) return;
-      const hs = store.kv.hs || {};
-      box.append(h("span", { class: "ehint", text: placing ? "Теперь нажмите на этого человека на фото" : "Расстановка: выберите человека, затем нажмите на него на фото" }));
-      CONTENT.team.forEach((p) => {
-        box.append(h("button", { class: "chip" + (placing === p.id ? " on" : "") + (hs[p.id] ? " done" : ""), onclick: () => { placing = placing === p.id ? null : p.id; renderTeamEditor(); } }, p.name + (hs[p.id] ? " ✓" : "") + " · " + p.role));
-      });
-    }
-    function renderHotspots() {
-      const layer = stage.querySelector(".hotspots");
-      if (!layer) return;
-      const hs = store.kv.hs || {};
-      layer.replaceChildren();
-      CONTENT.team.forEach((p) => {
-        const pos = hs[p.id];
-        if (!pos) return;
-        const dot = h("button", { class: "hot", style: { left: pos.x + "%", top: pos.y + "%" },
-          onclick: (e) => { e.stopPropagation(); if (editing && placing) return; showPerson(p); } },
-          h("span", { class: "ring" }), h("span", { class: "hname", text: p.name }),
-          editing ? h("span", { class: "hdel", text: "✕", onclick: (e) => { e.stopPropagation(); const n = Object.assign({}, store.kv.hs); delete n[p.id]; T.setKV("hs", n); } }) : null);
-        layer.append(dot);
-      });
-    }
+    function renderTeamEditor() {}
+    function renderHotspots() {}
     function showPerson(p) {
       popPerson = p;
-      overlay.replaceChildren(h("div", { class: "personcard" },
-        h("div", { class: "pill", text: p.role }), h("h2", { text: p.name }), h("p", { text: p.text })));
+      const grp = p.group && CONTENT.teamGroups && CONTENT.teamGroups[p.group];
+      if (grp) {
+        const people = CONTENT.team.filter((x) => x.group === p.group);
+        overlay.replaceChildren(h("div", { class: "personcard duo" },
+          h("div", { class: "duophotos" }, people.map((x) => h("figure", {}, h("img", { src: x.photo, alt: x.name }), h("figcaption", { text: x.name })))),
+          h("div", { class: "ptext" }, h("div", { class: "pill", text: grp.role }), h("h2", { text: people.map((x) => x.name).join(" и ") }), h("p", { text: grp.text }))));
+      } else {
+        overlay.replaceChildren(h("div", { class: "personcard solo" },
+          h("img", { class: "pphoto", src: p.photo, alt: p.name }),
+          h("div", { class: "ptext" }, h("div", { class: "pill", text: p.role }), h("h2", { text: p.name }), h("p", { text: p.text }))));
+      }
       overlay.classList.add("on");
     }
     function closeOverlay() {
