@@ -215,7 +215,7 @@
 
   function SupaTransport() {
     const sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
-    let handler = () => {}, ch = null;
+    let handler = () => {}, ch = null, rch = null;
     const vkey = (r) => r.player_id + "|" + r.nomination;
     const bcast = (event, payload) => { try { ch && ch.send({ type: "broadcast", event, payload }); } catch (e) { console.warn(e); } };
     const must = ({ error }) => { if (error) throw error; };
@@ -230,28 +230,38 @@
         p.data.forEach((r) => (snap.players[r.id] = r));
         v.data.forEach((r) => (snap.votes[vkey(r)] = r));
         k.data.forEach((r) => (snap.kv[r.key] = r.value));
+        // Чтобы не упереться в лимит Supabase (100 сообщений/с на бесплатном плане),
+        // голоса, игроков и реакции получает только экран ведущего. Телефоны слушают лишь смену слайдов.
         ch = sb.channel("funhr-room", { config: { broadcast: { self: false } } })
-          .on("postgres_changes", { event: "*", schema: "public", table: "players" }, (e) => {
-            if (e.eventType === "DELETE") handler({ type: "playerDel", id: e.old && e.old.id });
-            else handler({ type: "player", row: e.new });
-          })
-          .on("postgres_changes", { event: "*", schema: "public", table: "votes" }, (e) => {
-            if (e.eventType === "DELETE") handler({ type: "voteDel", row: e.old });
-            else handler({ type: "vote", row: e.new });
-          })
           .on("postgres_changes", { event: "*", schema: "public", table: "kv" }, (e) => {
             if (e.new && e.new.key) handler({ type: "kv", key: e.new.key, value: e.new.value });
           })
-          .on("broadcast", { event: "reaction" }, ({ payload }) => handler({ type: "reaction", r: payload }))
-          .on("broadcast", { event: "kv" }, ({ payload }) => handler({ type: "kv", key: payload.key, value: payload.value }))
-          .on("broadcast", { event: "reset" }, ({ payload }) => handler({ type: payload && payload.all ? "resetAll" : "resetVotes" }))
-          .subscribe();
+          .on("broadcast", { event: "reset" }, ({ payload }) => handler({ type: payload && payload.all ? "resetAll" : "resetVotes" }));
+        if (IS_HOST) {
+          ch.on("postgres_changes", { event: "*", schema: "public", table: "players" }, (e) => {
+              if (e.eventType === "DELETE") handler({ type: "playerDel", id: e.old && e.old.id });
+              else handler({ type: "player", row: e.new });
+            })
+            .on("postgres_changes", { event: "*", schema: "public", table: "votes" }, (e) => {
+              if (e.eventType === "DELETE") handler({ type: "voteDel", row: e.old });
+              else handler({ type: "vote", row: e.new });
+            });
+          rch = sb.channel("funhr-react", { config: { broadcast: { self: false } } })
+            .on("broadcast", { event: "reaction" }, ({ payload }) => handler({ type: "reaction", r: payload }))
+            .subscribe();
+        } else {
+          rch = sb.channel("funhr-react"); // не подписываемся: реакции уходят через HTTP и не приходят обратно
+        }
+        ch.subscribe();
         return snap;
       },
       async upsertPlayer(p) { handler({ type: "player", row: p }); must(await sb.from("players").upsert(p)); },
       async vote(row) { handler({ type: "vote", row }); must(await sb.from("votes").upsert(row)); },
-      async setKV(key, value) { handler({ type: "kv", key, value }); bcast("kv", { key, value }); must(await sb.from("kv").upsert({ key, value })); },
-      async reaction(r) { handler({ type: "reaction", r }); bcast("reaction", r); },
+      async setKV(key, value) { handler({ type: "kv", key, value }); must(await sb.from("kv").upsert({ key, value })); },
+      async reaction(r) {
+        handler({ type: "reaction", r });
+        try { if (rch && rch.httpSend) await rch.httpSend("reaction", r); else if (rch) rch.send({ type: "broadcast", event: "reaction", payload: r }); } catch (e) { console.warn(e); }
+      },
       async upload(blob) {
         const ext = (blob.type.split("/")[1] || "jpg").replace("jpeg", "jpg").replace("svg+xml", "svg");
         const path = Date.now() + "-" + Math.random().toString(36).slice(2, 8) + "." + ext;
