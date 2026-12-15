@@ -8,6 +8,7 @@
   const FORCE_DEMO = qs.has("demo");
   const DEMO = FORCE_DEMO || !CFG.SUPABASE_URL || !CFG.SUPABASE_ANON_KEY || !window.supabase;
   const PKEY = "funhr-player-v1";
+  const MAX_PLAYERS = Math.max(1, parseInt(CFG.MAX_PLAYERS, 10) || 50); // больше — не пускаем
   const REACTIONS = [
     { kind: "clap", emoji: "👏", label: "Аплодисменты" },
     { kind: "like", emoji: "❤️", label: "Лайк" },
@@ -204,6 +205,7 @@
     return {
       async init(hd) { handler = hd; return load(); },
       async upsertPlayer(p) { const s = load(); s.players[p.id] = p; save(s); emit({ type: "player", row: p }); },
+      async playerIds() { return Object.keys(load().players); },
       async vote(row) { const s = load(); s.votes[row.player_id + "|" + row.nomination] = row; save(s); emit({ type: "vote", row }); },
       async setKV(key, value) { const s = load(); s.kv[key] = value; save(s); emit({ type: "kv", key, value }); },
       async reaction(r) { emit({ type: "reaction", r }); },
@@ -256,6 +258,7 @@
         return snap;
       },
       async upsertPlayer(p) { handler({ type: "player", row: p }); must(await sb.from("players").upsert(p)); },
+      async playerIds() { const r = await sb.from("players").select("id"); must(r); return r.data.map((x) => x.id); },
       async vote(row) { handler({ type: "vote", row }); must(await sb.from("votes").upsert(row)); },
       async setKV(key, value) { handler({ type: "kv", key, value }); must(await sb.from("kv").upsert({ key, value })); },
       async reaction(r) {
@@ -327,6 +330,9 @@
       panel = buildPanel();
       stage.append(panel);
       bar = buildBar();
+      const barOpen = h("button", { class: "baropen", onclick: () => toggleBarMin(false), title: "Показать панель (H)" }, "⚙");
+      document.body.append(barOpen);
+      try { if (localStorage.getItem(BKEY) === "1") document.body.classList.add("barmin"); } catch (e) {}
       app.append(bar);
       fileInput = h("input", { type: "file", accept: "image/*", style: { display: "none" }, onchange: onFile });
       app.append(fileInput);
@@ -711,12 +717,19 @@
         h("button", { class: "nomonly", onclick: finishVoting, title: "Подвести итоги сейчас (W)" }, "🏅 Итоги"),
         h("button", { class: "editbtn", onclick: toggleEdit, title: "Режим правки (E)" }, "✎ Правка"),
         h("button", { onclick: toggleFull, title: "Полный экран (F)" }, "⛶"),
+        h("button", { class: "minbtn", onclick: () => toggleBarMin(), title: "Свернуть панель (H)" }, "▾ Свернуть"),
         h("span", { class: "editonly" },
           h("button", { onclick: async () => { if (confirm("Обнулить все голоса?")) { await T.resetVotes(); toast("Голоса обнулены"); } } }, "Обнулить голоса"),
           h("button", { class: "newgame", onclick: newGame }, "🔄 Новая игра"),
           DEMO ? h("button", { onclick: addBots }, "🤖 +5 ботов") : null)
       );
       return b;
+    }
+    const BKEY = "funhr-bar-min";
+    function toggleBarMin(force) {
+      const min = typeof force === "boolean" ? force : !document.body.classList.contains("barmin");
+      document.body.classList.toggle("barmin", min);
+      try { localStorage.setItem(BKEY, min ? "1" : "0"); } catch (e) {}
     }
     function toggleEdit() {
       editing = !editing; placing = null;
@@ -732,6 +745,7 @@
       if (["ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); if (!revealNextStat()) go(st.slide + 1); }
       else if (["ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); go(st.slide - 1); }
       else if (/^[1-4]$/.test(e.key)) cardClick(+e.key - 1);
+      else if (e.key === "h" || e.key === "H" || e.key === "р" || e.key === "Р") toggleBarMin();
       else if (["v", "V", "м", "М"].includes(e.key)) setVoting(vstate(curSlide().nom ? curSlide().nom.id : "") !== "open");
       else if (["w", "W", "ц", "Ц"].includes(e.key)) finishVoting();
       else if (e.key === "Escape") { if (!closeZoom()) closeOverlay(); }
@@ -755,7 +769,7 @@
       }
       bar.querySelector(".counter").textContent = `${st.slide + 1} / ${SLIDES.length} · ${s.title}`;
       const n = Object.keys(store.players).length;
-      stage.querySelectorAll(".pcount").forEach((el) => (el.textContent = String(n)));
+      stage.querySelectorAll(".pcount").forEach((el) => (el.textContent = n >= MAX_PLAYERS ? n + " из " + MAX_PLAYERS + " · мест нет" : String(n)));
       applyMedia();
       renderHotspots();
       if (s.type === "nom") { updateNom(s.nom, st); updateVotes(s.nom); }
@@ -1015,6 +1029,14 @@
       if (me && !store.players[me.id]) T.upsertPlayer(me).catch(() => {});
       render();
     }
+    function showFull() {
+      building = true; lastSig = "";
+      root.replaceChildren(h("section", { class: "watch full" },
+        h("div", { class: "pill", text: "Мест больше нет" }),
+        h("h1", { text: "В игре уже " + MAX_PLAYERS + " человечков 🙈" }),
+        h("p", { class: "muted", text: "Экран больше не вмещает. Смотрите на большой экран, смейтесь и болейте за истории вместе со всеми!" }),
+        h("button", { class: "ghost", onclick: () => { lastSig = ""; drawBuilder(); } }, "Попробовать ещё раз")));
+    }
     function forget() { me = null; try { localStorage.removeItem(PKEY); } catch (e) {} building = false; lastSig = ""; }
 
     function header() {
@@ -1059,6 +1081,13 @@
     async function submit() {
       const name = String(draft.name || "").trim().slice(0, 16);
       if (!name) { toast("Как подписать твоего человечка?"); const i = $(".name"); i && i.focus(); return; }
+      if (!me) {
+        // новый игрок: проверяем, есть ли свободные места
+        try {
+          const ids = await T.playerIds();
+          if (!ids.includes(draft.id) && ids.length >= MAX_PLAYERS) { showFull(); return; }
+        } catch (e) { console.warn(e); }
+      }
       me = { id: draft.id, name, look: SPR.normLook(draft.look) };
       try { localStorage.setItem(PKEY, JSON.stringify(me)); } catch (e) {}
       building = false; lastSig = "";
