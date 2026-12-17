@@ -97,7 +97,7 @@ window.FUNHR_CONTENT = {
         { title: "Богиня", short: "Самый смелый кандидат года",
           text: "Конец собеседования. Кандидат собирается с духом и говорит Гретте:\n— Не зря ваше имя переводится как «богиня». Вы решаете мою судьбу. Надеюсь, в положительную сторону." },
         { title: "Горячий апероль", short: "Мониторинг конференции в 6 утра",
-          text: "Вечер, Германия, рождественская ярмарка, горячий апероль. Праздник явно удался.\nЕсли бы не мониторинг конфы в шесть утра у Леры на следующий день. С задачей от МТС. С загрузкой всего в приложение. С дичайшего похмелья.\nИ всё сделано. Как — не спрашивайте." }
+          text: "Вечер, Германия, рождественская ярмарка, горячий апероль. Праздник явно удался.\nЕсли бы не мониторинг конфы в шесть утра у Леры на следующий день. С задачей от МТС. С загрузкой всего в приложение. Под лёгкий флёр горячего апероля.\nИ всё сделано. Как — не спрашивайте." }
       ] },
     { id: "contractor", title: "Подрядчик года", lead: "Для всех, кто что-то заказывал и очень ждал",
       award: { name: "Заказ в пути", icon: "🚚", metal: "gold" },
@@ -148,11 +148,13 @@ window.FUNHR_CONTENT = {
     sub: "Как же команда поддерживает силу духа и энтузиазм? Ловите наш топ-3!"
   },
   dump: [
-    { id: "nature", rank: 3, title: "Сбегаем за город", text: "Туда, где нет вайфая и «Аск HR». Лес, воздух, шашлык — и можно снова жить." },
+    { id: "nature", rank: 3, title: "Сбегаем за город", text: "Туда, где нет вайфая и «Аск HR». Лес, воздух, шашлык — и можно снова жить.",
+      photos: [{ src: "img/country/beach.jpg" }, { src: "img/country/hedgehog.jpg" }, { src: "img/country/ropes.jpg" }, { src: "img/country/family.jpg", wide: true }] },
     { id: "hobby", rank: 2, title: "Залипаем в хобби", text: "Кто-то рисует, кто-то бегает, кто-то вяжет, а кто-то снимает рилсы.",
-      photos: [{ src: "img/hobby/kicker.jpg", cap: "Играем в кикер" }, { src: "img/hobby/dance.jpg", cap: "Танцуем" }] },
+      photos: [{ src: "img/hobby/kicker.jpg" }, { src: "img/hobby/dance.jpg" }, { src: "img/hobby/pool.jpg", wide: true }, { src: "img/hobby/volley.jpg" },
+        { src: "img/hobby/beer.jpg" }, { src: "img/hobby/boxing.jpg" }, { src: "img/hobby/bass.jpg" }, { src: "img/hobby/stretch.jpg" }, { src: "img/hobby/paint.jpg" }, { src: "img/hobby/stage.jpg", wide: true, fit: "dark" }] },
     { id: "travel", rank: 1, title: "Путешествуем", text: "Билеты покупаем почти всегда в нужный город. Возвращаемся с загаром, идеями и сувенирами.",
-      photos: [{ src: "img/travel/baku.jpg", cap: "📍 Баку и концерт Меладзе", wide: true }] }
+      photos: [{ src: "img/travel/baku.jpg", wide: true }, { src: "img/travel/yacht.jpg" }] }
   ],
 
   thanks: {

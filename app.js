@@ -590,10 +590,11 @@
         el.append(
           h("div", { class: "dumphead" }, h("div", { class: "rank", text: String(d.rank) }), h("h2", { class: "big", text: d.title })),
           Array.isArray(d.photos) && d.photos.length
-            ? h("div", { class: "polaroids big" }, d.photos.map((p, k) => {
+            ? h("div", { class: "polaroids big" + (d.photos.length === 4 ? " four" : d.photos.length > 3 ? " collage" : d.photos.length === 3 ? " three" : d.photos.length === 2 && d.photos.some((p) => p.wide) ? " pair" : "") }, d.photos.map((p, k) => {
                 const sl = slot(d.id + "-" + k, p.cap || "Фото " + (k + 1), "polslot" + (p.wide ? " wide" : ""));
                 if (p.src) sl.dataset.def = p.src;
-                return h("div", { class: "pol", style: { transform: `rotate(${rot[k % rot.length]}deg)` } }, sl, h("div", { class: "polcap", text: p.cap || "" }));
+                if (p.fit === "dark") sl.classList.add("fitd");
+                return h("div", { class: "pol", style: { transform: `rotate(${rot[k % rot.length]}deg)` } }, sl, p.cap ? h("div", { class: "polcap", text: p.cap }) : null);
               }))
             : h("div", { class: "polaroids grid" }, rot.map((r, k) => h("div", { class: "pol", style: { transform: `rotate(${r}deg)` } }, slot(d.id + "-" + k, "Фото " + (k + 1), "polslot")))));
       } else if (s.type === "thanks") {
