@@ -517,3 +517,7 @@ body:not(.editing) .card .front:has(.cardslot:not(.has)) { justify-content: cent
 body:not(.editing) .card .front:has(.cardslot:not(.has)) h3 { font-size: 32px; margin: 0 0 12px; }
 body:not(.editing) .card .front:has(.cardslot:not(.has)) p { flex: none; font-size: 20px; }
 body:not(.editing) .card .front:has(.cardslot:not(.has))::before { content: "“"; font-family: var(--display); font-weight: 900; font-size: 90px; line-height: .6; color: var(--sky); opacity: .5; margin-bottom: 6px; }
+.polaroids.big.five { gap: 22px; flex-wrap: nowrap; margin-top: 60px; }
+.polaroids.big.five .pol { padding: 10px 10px 14px; }
+.polaroids.big.five .polslot { width: 215px; height: 310px; }
+.polaroids.big.five .polslot.wide { width: 400px; height: 310px; }

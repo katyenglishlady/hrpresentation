@@ -590,7 +590,7 @@
         el.append(
           h("div", { class: "dumphead" }, h("div", { class: "rank", text: String(d.rank) }), h("h2", { class: "big", text: d.title })),
           Array.isArray(d.photos) && d.photos.length
-            ? h("div", { class: "polaroids big" + (d.photos.length === 4 ? " four" : d.photos.length > 3 ? " collage" : d.photos.length === 3 ? " three" : d.photos.length === 2 && d.photos.some((p) => p.wide) ? " pair" : "") }, d.photos.map((p, k) => {
+            ? h("div", { class: "polaroids big" + (d.photos.length === 5 ? " five" : d.photos.length === 4 ? " four" : d.photos.length > 3 ? " collage" : d.photos.length === 3 ? " three" : d.photos.length === 2 && d.photos.some((p) => p.wide) ? " pair" : "") }, d.photos.map((p, k) => {
                 const sl = slot(d.id + "-" + k, p.cap || "Фото " + (k + 1), "polslot" + (p.wide ? " wide" : ""));
                 if (p.src) sl.dataset.def = p.src;
                 if (p.fit === "dark") sl.classList.add("fitd");

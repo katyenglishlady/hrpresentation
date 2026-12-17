@@ -154,7 +154,7 @@ window.FUNHR_CONTENT = {
       photos: [{ src: "img/hobby/kicker.jpg" }, { src: "img/hobby/dance.jpg" }, { src: "img/hobby/pool.jpg", wide: true }, { src: "img/hobby/volley.jpg" },
         { src: "img/hobby/beer.jpg" }, { src: "img/hobby/boxing.jpg" }, { src: "img/hobby/bass.jpg" }, { src: "img/hobby/stretch.jpg" }, { src: "img/hobby/paint.jpg" }, { src: "img/hobby/stage.jpg", wide: true, fit: "dark" }] },
     { id: "travel", rank: 1, title: "Путешествуем", text: "Билеты покупаем почти всегда в нужный город. Возвращаемся с загаром, идеями и сувенирами.",
-      photos: [{ src: "img/travel/baku.jpg", wide: true }, { src: "img/travel/yacht.jpg" }, { src: "img/travel/sea.jpg" }, { src: "img/travel/sunset.jpg" }] }
+      photos: [{ src: "img/travel/baku.jpg", wide: true }, { src: "img/travel/yacht.jpg" }, { src: "img/travel/sea.jpg" }, { src: "img/travel/sunset.jpg" }, { src: "img/travel/statue.jpg" }] }
   ],
 
   thanks: {
