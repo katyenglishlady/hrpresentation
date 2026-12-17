@@ -511,3 +511,9 @@ body.guest .baropen { display: none !important; }
 .polaroids.big.four .polslot { width: 255px; height: 350px; }
 .polaroids.big.four .polslot.wide { width: 470px; height: 350px; }
 .slot.fitd img { object-fit: contain; background: #05030c; }
+/* no placeholder on story cards without a photo (still visible in edit mode to upload) */
+body:not(.editing) .cardslot:not(.has) { display: none; }
+body:not(.editing) .card .front:has(.cardslot:not(.has)) { justify-content: center; text-align: center; padding: 28px 22px 20px; }
+body:not(.editing) .card .front:has(.cardslot:not(.has)) h3 { font-size: 32px; margin: 0 0 12px; }
+body:not(.editing) .card .front:has(.cardslot:not(.has)) p { flex: none; font-size: 20px; }
+body:not(.editing) .card .front:has(.cardslot:not(.has))::before { content: "“"; font-family: var(--display); font-weight: 900; font-size: 90px; line-height: .6; color: var(--sky); opacity: .5; margin-bottom: 6px; }
